@@ -204,10 +204,11 @@ class LoginInterface extends Events {
 
 	// What this service keeps against a user (see UserDbRemote.getData/setData).
 	// user is the expect record ( getUser() result ) or its UID.
-	getData( user ) {
-		return UserDbRemote.getData( ( user && user.UID ) || user );
+	// scope: "domain" (default), "org" or "service".
+	getData( user, scope ) {
+		return UserDbRemote.getData( ( user && user.UID ) || user, scope );
 	}
-	setData( user, patch ) {
-		return UserDbRemote.setData( ( user && user.UID ) || user, patch );
+	setData( user, patch, scope ) {
+		return UserDbRemote.setData( ( user && user.UID ) || user, patch, scope );
 	}
 }

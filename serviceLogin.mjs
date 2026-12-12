@@ -280,14 +280,17 @@ export class DbRemote extends Events {
 	// UID is the id the expect message named the user by.  Both resolve with
 	// { ok, UID, rev, data }; ok:false carries `error` (and `conflict` for a stale `rev`).
 	// A change made elsewhere arrives as the "dataChanged" event: UserDbRemote.on( "dataChanged", cb ).
-	static getData( UID ) {
+	// scope picks the level: "domain" (default, shared with the domain's other services),
+	// "org" (shared with every service of the organization) or "service" (this service's own).
+	// The answer and the "dataChanged" event carry the same `scope`.
+	static getData( UID, scope ) {
 		const socket = dataSocket();
-		return socket ? socket.getData( UID ) : Promise.reject( new Error( "Not connected to a login server." ) );
+		return socket ? socket.getData( UID, scope ) : Promise.reject( new Error( "Not connected to a login server." ) );
 	}
 	// patch: { set:{key:value}, unset:[key], rev } or just an object of values to set
-	static setData( UID, patch ) {
+	static setData( UID, patch, scope ) {
 		const socket = dataSocket();
-		return socket ? socket.setData( UID, patch ) : Promise.reject( new Error( "Not connected to a login server." ) );
+		return socket ? socket.setData( UID, patch, scope ) : Promise.reject( new Error( "Not connected to a login server." ) );
 	}
 	
 }

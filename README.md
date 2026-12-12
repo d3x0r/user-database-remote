@@ -131,6 +131,29 @@ firstConnect();  // reinitialzes the login, which connect,
 
 ```
 
+# Data kept against a user
+
+The login server holds what a service keeps about each of its users, at three levels: the domain's (shared
+by the domain's services), the organization's, and the service's own.  The `UID` is the one the `expect`
+message named the user by.
+
+``` js
+import {UserDbRemote} from "@d3x0r/user-database-remote"
+
+const r = await UserDbRemote.getData( UID );                  // { ok, UID, scope, rev, data }
+await UserDbRemote.setData( UID, { first:"Pat" } );            // the domain's record
+await UserDbRemote.setData( UID, { member:"0077" }, "org" );   // the organization's
+await UserDbRemote.setData( UID, { seen:"12" }, "service" );   // this service's own
+UserDbRemote.on( "dataChanged", ( msg )=>{ /* msg.UID, msg.scope, msg.rev, msg.data */ } );
+```
+
+With `enableLogin()`, the object it returns has the same two calls taking the user record:
+`login.getData( user, scope )` and `login.setData( user, patch, scope )`.
+
+The fields a user may see and edit go in `service.profile.jsox` beside `service.jsox`, and
+`/internal/profile.js` gives a page the login server's editor for them.  The
+[user-database README](https://github.com/d3x0r/user-database#service-data) describes both.
+
 ---
 
 # Changelog
