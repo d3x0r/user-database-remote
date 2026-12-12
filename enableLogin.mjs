@@ -80,6 +80,34 @@ export function enableLogin( server, app, expectCb ) {
 			res.end( wrapper );
 			return true;
 		}
+		case "identity.js" : {
+			// this service's own name, with nothing else attached
+			const svc = serviceIdentity();
+			res.writeHead( 200, {'Content-Type': "text/javascript", 'Cache-Control': "no-cache", 'Access-Control-Allow-Origin' : req.connection.headers.Origin || "*" } );
+			res.end( 'export const domain = ' + JSON.stringify( svc.domain ) + ';\nexport const service = ' + JSON.stringify( svc.service ) + ';\n' );
+			return true;
+		}
+		case "profile.js" : {
+			// The profile editor for a page of this service: the login server's own
+			// editor, loaded from the login server, limited to this service's domain
+			// (name, password, and what this site keeps about the person).
+			//   import { openProfile } from "/internal/profile.js";
+			//   const editor = await openProfile( parentElement );   // editor.show() / editor.hide()
+			const svc = serviceIdentity();
+			const wrapper = [ 'import loginServer from "/internal/loginServer";'
+			                , 'export const domain = ' + JSON.stringify( svc.domain ) + ';'
+			                , 'const endpoint = location.protocol + "//" + loginServer.loginRemote + ":" + loginServer.loginRemotePort;'
+			                , 'let editor = null;'
+			                , 'export async function openProfile( parent, opts ) {'
+			                , '\tif( editor ) { editor.show(); return editor; }'
+			                , '\tconst { Profile } = await import( endpoint + "/profile/profile.js" );'
+			                , '\treturn editor = new Profile( parent || document.body, Object.assign( { domain, title:"My Details" }, opts ) );'
+			                , '}'
+			                , '' ].join( "\n" );
+			res.writeHead( 200, {'Content-Type': "text/javascript", 'Cache-Control': "no-cache", 'Access-Control-Allow-Origin' : req.connection.headers.Origin || "*" } );
+			res.end( wrapper );
+			return true;
+		}
 		case "gsi-client":
 			console.log( "fetching google client api?" );
 
@@ -162,7 +190,8 @@ class LoginInterface extends Events {
 		super();
 
 		UserDbRemote.open( { port:server.serverOpts.port, towers } ).then( initServer );
-
+		// the user, or another service of this domain, changed a record: { UID, rev, data }
+		UserDbRemote.on( "dataChanged", ( msg )=>{ this.on( "dataChanged", msg ); } );
 	}
 
 	// Same call on every provider: who is this key?  Here the answer is
@@ -171,5 +200,14 @@ class LoginInterface extends Events {
 	// parity with providers that have to go and ask.
 	async getUser( id ) {
 		return getUser( id ) || null;
+	}
+
+	// What this service keeps against a user (see UserDbRemote.getData/setData).
+	// user is the expect record ( getUser() result ) or its UID.
+	getData( user ) {
+		return UserDbRemote.getData( ( user && user.UID ) || user );
+	}
+	setData( user, patch ) {
+		return UserDbRemote.setData( ( user && user.UID ) || user, patch );
 	}
 }

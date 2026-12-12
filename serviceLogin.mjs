@@ -182,7 +182,7 @@ async function open( opts ) {
 			DbRemote.timeout.forEach( timer=>clearTimeout( timer.timer ));
 			DbRemote.timeout.length = 0;
 
-			const wsid = DbRemote.connecting.findIndex( (c)=>c===ws );
+			const wsid = DbRemote.connecting.findIndex( (c)=>c===client );
 			if( wsid >= 0)
 				DbRemote.connecting.splice(wsid,1 );
 
@@ -222,10 +222,14 @@ async function open( opts ) {
 
 		let timeoutValue = 5000;
 		client.on( "close", function( code,reason ) {
-			const wsid = DbRemote.connecting.findIndex( (c)=>c===this.ws );
+			// both lists hold the Socket wrapper (`client`), not the raw websocket; comparing
+			// against the websocket never matched, so a closed connection stayed "connected"
+			// and the retry below refused to open ("Already connected...") - a service never
+			// came back after the login server restarted.
+			const wsid = DbRemote.connecting.findIndex( (c)=>c===client );
 			if( wsid >= 0)
 				DbRemote.connecting.splice(wsid,1 )
-			const wsid2 = DbRemote.connected.findIndex( (c)=>c===this.ws );
+			const wsid2 = DbRemote.connected.findIndex( (c)=>c===client );
 			if( wsid2 >= 0)
 				DbRemote.connected.splice(wsid2,1 )
 	
@@ -248,6 +252,12 @@ async function open( opts ) {
 
 } 
 
+// the connected login-server socket, once the server has given it its methods
+function dataSocket() {
+	const socket = l.connected;
+	return ( socket && "function" === typeof socket.getData ) ? socket : null;
+}
+
 export class DbRemote extends Events {
 	static connecting = [];
 	static timeouts = 0;
@@ -264,6 +274,20 @@ export class DbRemote extends Events {
 	}
 	set import(val) {
 		Import = val;
+	}
+
+	// What this service keeps against one of its users, held by the login server.
+	// UID is the id the expect message named the user by.  Both resolve with
+	// { ok, UID, rev, data }; ok:false carries `error` (and `conflict` for a stale `rev`).
+	// A change made elsewhere arrives as the "dataChanged" event: UserDbRemote.on( "dataChanged", cb ).
+	static getData( UID ) {
+		const socket = dataSocket();
+		return socket ? socket.getData( UID ) : Promise.reject( new Error( "Not connected to a login server." ) );
+	}
+	// patch: { set:{key:value}, unset:[key], rev } or just an object of values to set
+	static setData( UID, patch ) {
+		const socket = dataSocket();
+		return socket ? socket.setData( UID, patch ) : Promise.reject( new Error( "Not connected to a login server." ) );
 	}
 	
 }
